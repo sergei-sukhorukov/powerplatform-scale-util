@@ -1,0 +1,76 @@
+{% extends "runner/base.html" %}
+{% load harness_extras %}
+{% block subtitle %}configure & launch{% endblock %}
+{% block content %}
+<form method="post" action="/run">
+  <input type="hidden" name="ui_form" value="1">
+  <div class="card">
+    <h2>Stub volume — objects per type</h2>
+    <div class="grid cols5">
+      {% for t in object_types %}
+      <div>
+        <label>{{ t }}</label>
+        <input type="number" name="count_{{ t }}" min="0" value="{{ cfg.volume|get:t }}">
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>PBIX payload size (bytes, per report)</h2>
+    <div class="grid cols2">
+      <div><label>min_size_bytes</label><input type="number" name="pbix_min_size_bytes" value="{{ cfg.pbix.min_size_bytes }}"></div>
+      <div><label>max_size_bytes</label><input type="number" name="pbix_max_size_bytes" value="{{ cfg.pbix.max_size_bytes }}"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Behaviour toggles</h2>
+    <div class="grid cols3">
+      <div>
+        <div class="toggle"><input type="checkbox" name="rate_limit_enabled" id="rl" {% if cfg.rate_limit.enabled %}checked{% endif %}><label for="rl" style="margin:0">Rate limit (429)</label></div>
+        <label style="margin-top:8px">rps</label><input type="number" name="rate_limit_rps" value="{{ cfg.rate_limit.rps }}">
+        <label style="margin-top:6px">burst</label><input type="number" name="rate_limit_burst" value="{{ cfg.rate_limit.burst }}">
+      </div>
+      <div>
+        <div class="toggle"><input type="checkbox" name="faults_enabled" id="fa" {% if cfg.faults.enabled %}checked{% endif %}><label for="fa" style="margin:0">Fault injection</label></div>
+        <p class="muted" style="font-size:12px">Rules (latency/errors) come from <code>{{ config_path }}</code> → <code>faults.rules</code>.</p>
+      </div>
+      <div>
+        <label>seed</label><input type="number" name="seed" value="{{ cfg.seed }}">
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:16px">
+      <button type="submit">▶ Run backup</button>
+      <span class="muted">Applies the spec, generates data, runs the full backup pipeline, then reports.</span>
+    </div>
+    <p class="muted" style="font-size:12px;margin-top:12px">
+      control plane <code>{{ endpoints.controlplane }}</code> · emulator <code>{{ endpoints.polymorph }}</code> · clickhouse <code>{{ endpoints.clickhouse }}</code>
+    </p>
+  </div>
+</form>
+
+<div class="card">
+  <h2>Recent runs</h2>
+  <table>
+    <tr><th>#</th><th>when</th><th>status</th><th>objects</th><th>raw</th><th>stored</th><th>dedup×</th><th>backup s</th></tr>
+    {% for r in runs %}
+    <tr>
+      <td><a href="/runs/{{ r.id }}">{{ r.id }}</a></td>
+      <td class="muted">{{ r.created_at|date:"m-d H:i:s" }}</td>
+      <td><span class="badge b-{{ r.status }}">{{ r.status }}</span></td>
+      <td class="num">{{ r.report.totals.objects|default:"–" }}</td>
+      <td class="num">{{ r.report.totals.raw_bytes|filesizeformat_safe }}</td>
+      <td class="num">{{ r.report.totals.stored_bytes|filesizeformat_safe }}</td>
+      <td class="num">{{ r.report.totals.dedup_ratio|default:"–" }}</td>
+      <td class="num">{{ r.backup_seconds|default:"–" }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="8" class="muted">No runs yet — configure above and hit Run.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}
