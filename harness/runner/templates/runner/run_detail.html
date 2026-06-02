@@ -1,0 +1,91 @@
+{% extends "runner/base.html" %}
+{% load harness_extras %}
+{% block subtitle %}run #{{ run.id }}{% endblock %}
+{% block content %}
+<div class="card">
+  <div style="display:flex;align-items:center;gap:14px">
+    <h2 style="margin:0">Run #{{ run.id }}</h2>
+    <span id="status" class="badge b-{{ run.status }}">{{ run.status }}</span>
+    <span id="phase" class="muted"></span>
+  </div>
+  <div class="stagebar" id="stages" style="margin-top:14px"></div>
+  <div id="err" style="display:none;margin-top:12px"><pre style="color:var(--bad)" id="errtext"></pre></div>
+</div>
+
+<div class="card" id="kpicard" style="display:none">
+  <h2>Run report</h2>
+  <div class="kpi" id="kpis"></div>
+</div>
+
+<div class="card" id="typecard" style="display:none">
+  <h2>Objects by type</h2>
+  <table>
+    <thead><tr><th>type</th><th>objects</th><th>raw</th><th>stored</th><th>dedup hits</th></tr></thead>
+    <tbody id="typerows"></tbody>
+    <tfoot id="typefoot"></tfoot>
+  </table>
+</div>
+
+<div class="grid cols2">
+  <div class="card"><h2>Stub config</h2><pre>{{ config_json }}</pre></div>
+  <div class="card"><h2>Report (raw)</h2><pre id="reportjson">{{ report_json }}</pre></div>
+</div>
+
+<script>
+const RUN_ID = {{ run.id }};
+const STAGE_ORDER = ["enumerate","classify","extract-metadata","store","finalize"];
+function fmtBytes(b){ if(b===null||b===undefined) return "–"; const u=["B","KB","MB","GB","TB"]; let i=0,n=Number(b); while(n>=1024&&i<u.length-1){n/=1024;i++;} return n.toFixed(i?1:0)+" "+u[i]; }
+function badge(s){ return '<span class="badge b-'+s+'">'+s+'</span>'; }
+
+function render(d){
+  document.getElementById('status').className = 'badge b-'+d.status;
+  document.getElementById('status').textContent = d.status;
+  document.getElementById('phase').textContent = d.phase_detail || '';
+  // stages
+  const sb = document.getElementById('stages'); sb.innerHTML='';
+  STAGE_ORDER.forEach(st=>{
+    const stat = (d.stages||{})[st] || 'PENDING';
+    const secs = (d.stage_seconds||{})[st];
+    const el = document.createElement('div'); el.className='stage';
+    el.innerHTML = '<b>'+st+'</b> '+badge(stat)+(secs!=null?' <span class="muted">'+secs+'s</span>':'');
+    sb.appendChild(el);
+  });
+  if(d.error){ document.getElementById('err').style.display='block'; document.getElementById('errtext').textContent=d.error; }
+  const rep = d.report||{};
+  if(rep.totals){
+    document.getElementById('kpicard').style.display='block';
+    const tt=rep.totals, th=rep.throughput||{}, bl=rep.blobs||{};
+    document.getElementById('kpis').innerHTML = [
+      ['objects', tt.objects],
+      ['raw size', fmtBytes(tt.raw_bytes)],
+      ['stored size', fmtBytes(tt.stored_bytes)],
+      ['dedup ratio', (tt.dedup_ratio??'–')+'×'],
+      ['.enc blobs', bl.blob_count??'–'],
+      ['backup time', (d.backup_seconds??'–')+' s'],
+      ['generate time', (d.generate_seconds??'–')+' s'],
+      ['objects/s', th.objects_per_sec??'–'],
+      ['raw MB/s', th.raw_mb_per_sec??'–'],
+    ].map(([l,v])=>'<div><div class="v">'+v+'</div><div class="l">'+l+'</div></div>').join('');
+  }
+  if(rep.per_type){
+    document.getElementById('typecard').style.display='block';
+    document.getElementById('typerows').innerHTML = rep.per_type.map(r=>
+      '<tr><td>'+r.type+'</td><td class="num">'+r.objects+'</td><td class="num">'+fmtBytes(r.raw_bytes)+
+      '</td><td class="num">'+fmtBytes(r.stored_bytes)+'</td><td class="num">'+r.dedup_hits+'</td></tr>').join('');
+    const tt=rep.totals;
+    document.getElementById('typefoot').innerHTML =
+      '<tr><th>total</th><th class="num">'+tt.objects+'</th><th class="num">'+fmtBytes(tt.raw_bytes)+
+      '</th><th class="num">'+fmtBytes(tt.stored_bytes)+'</th><th class="num">'+tt.dedup_hits+'</th></tr>';
+    document.getElementById('reportjson').textContent = JSON.stringify(rep,null,2);
+  }
+}
+
+function poll(){
+  fetch('/runs/'+RUN_ID+'/status.json').then(r=>r.json()).then(d=>{
+    render(d);
+    if(!d.is_terminal) setTimeout(poll, 2000);
+  }).catch(()=>setTimeout(poll,3000));
+}
+poll();
+</script>
+{% endblock %}

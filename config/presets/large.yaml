@@ -1,0 +1,12 @@
+# Large preset — ~8.7k objects, big PBIX. Heavy bandwidth/throughput run.
+# Generation + backup can take a while and a lot of disk in the repo bucket.
+volume:
+  workspace: 200
+  report:    4000
+  dataset:   2000
+  dashboard: 1500
+  dataflow:  1000
+pbix:
+  min_size_bytes: 5242880     # 5 MiB
+  max_size_bytes: 104857600   # 100 MiB
+seed: 42

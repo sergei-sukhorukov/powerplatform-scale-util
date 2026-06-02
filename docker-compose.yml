@@ -1,0 +1,35 @@
+# Power BI scale-test harness UI.
+#
+# Joins the external `saas-protect` network (created by the rapid-workloads
+# backup stack) so it reaches the control plane, emulator, ClickHouse and
+# LocalStack by their in-network DNS names.
+name: powerbi-scale-harness
+
+services:
+  harness-ui:
+    build: ./harness
+    container_name: powerbi-harness-ui
+    ports:
+      - "0.0.0.0:8000:8000"
+    environment:
+      CONTROLPLANE_URL: http://controlplane:8080
+      POLYMORPH_URL: http://polymorph:8090
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_DATABASE: veeam_saas_protect
+      CLICKHOUSE_USERNAME: myuser
+      CLICKHOUSE_PASSWORD: mypassword
+      LOCALSTACK_URL: http://localstack:4566
+      STUB_CONFIG_PATH: /config/stub.yaml
+      HARNESS_DB: /data/harness.sqlite3
+    volumes:
+      - ./config:/config:ro
+      - harness-data:/data
+    networks:
+      - saas-protect
+
+volumes:
+  harness-data:
+
+networks:
+  saas-protect:
+    external: true

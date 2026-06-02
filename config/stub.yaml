@@ -1,0 +1,60 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Scale-test stub configuration (example / defaults).
+#
+# This file defines the shape and behaviour of the Power BI emulator for a
+# backup scale-test run. The harness renders it into an emulator spec, applies
+# it, generates the data, optionally injects faults / rate limits, then submits
+# a backup through the target control plane and reports on it.
+#
+# Environment-specific values (connector id, repo bucket, image, …) go in a
+# git-ignored `config/stub.local.yaml`, which takes precedence over this file.
+# Edit and re-run — nothing here is hardcoded in the harness.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# How many objects of each Power BI type the emulator generates.
+volume:
+  workspace: 10
+  report:    40
+  dataset:   30
+  dashboard: 20
+  dataflow:  15
+
+# PBIX payload size per report (bytes, log-uniform between min and max).
+pbix:
+  min_size_bytes: 262144      # 256 KiB
+  max_size_bytes: 4194304     # 4 MiB
+
+# Per-route API throttling on the emulator (→ HTTP 429 + Retry-After).
+rate_limit:
+  enabled: false
+  rps:     5
+  burst:   100
+  routes:
+    - "GET /v1.0/myorg/groups"
+    - "GET /v1.0/myorg/groups/{groupId}/reports"
+    - "GET /v1.0/myorg/groups/{groupId}/reports/{reportId}/Export"
+
+# Fault injection on the emulator (path_pattern is a substring of the request path).
+faults:
+  enabled: false
+  rules:
+    - path_pattern: "/Export"
+      latency_ms: 5000
+      latency_probability: 1.0
+      error_status: 0           # 0 = no error; set 429/500/503 to inject
+      error_probability: 0.0
+
+# Backup job parameters submitted to the target control plane.
+# Replace the placeholders in config/stub.local.yaml for a real environment.
+backup:
+  tenant_id:           example-tenant
+  service_id:          powerbi.example
+  connector_id:        "<your-powerbi-connector-id>"
+  connector_image:     "<your-connector-image>"
+  kms_key_id:          auto        # 'auto' resolves a dev key from the object store
+  repo_bucket:         s3://example-repo-bucket
+  iceberg_catalog_uri: http://localstack:4566
+  force_full_restore_point: true
+
+# Generation seed for reproducible data (0 = random).
+seed: 42

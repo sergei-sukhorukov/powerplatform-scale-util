@@ -1,0 +1,11 @@
+# Mid preset — ~1.2k objects, multi-MB PBIX. Exercises worker concurrency.
+volume:
+  workspace: 50
+  report:    500
+  dataset:   300
+  dashboard: 200
+  dataflow:  150
+pbix:
+  min_size_bytes: 1048576     # 1 MiB
+  max_size_bytes: 20971520    # 20 MiB
+seed: 42

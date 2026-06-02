@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+harness/data/
+*.sqlite3
+.env
+# Local, environment-specific config (real connector id / bucket / image, etc.)
+config/*.local.yaml
